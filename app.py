@@ -7,9 +7,15 @@ API_URL = "https://lakshay31-powercast-api.hf.space/predict"
 
 def forecast(inputs, return_scaled=False):
     try:
-        arr = np.array(eval(inputs), dtype=np.float32).tolist()
+        arr = np.array(eval(inputs), dtype=np.float32)
 
-        payload = {"inputs": arr, "return_scaled": return_scaled}
+        # 🔹 Ensure shape = [batch, timesteps, features]
+        if arr.ndim == 1:
+            arr = arr.reshape(1, 1, -1)
+        elif arr.ndim == 2:
+            arr = arr.reshape(1, *arr.shape)
+
+        payload = {"inputs": arr.tolist(), "return_scaled": return_scaled}
         response = requests.post(API_URL, json=payload)
 
         if response.status_code == 200:
