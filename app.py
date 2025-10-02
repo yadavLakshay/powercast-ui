@@ -1,6 +1,7 @@
 import gradio as gr
 import requests
 import numpy as np
+import matplotlib.pyplot as plt
 
 # Backend API endpoint
 API_URL = "https://lakshay31-powercast-api.hf.space/predict"
@@ -20,14 +21,25 @@ def forecast(inputs, return_scaled=False):
 
         if response.status_code == 200:
             data = response.json()
-            preds = np.array(data["preds"])
+            preds = np.array(data["preds"], dtype=np.float32)
+
+            # take first batch & first horizon
+            preds = preds[0][0] if preds.ndim == 3 else preds[0]
+
             zones = ["⚡ Zone A", "⚡ Zone B", "⚡ Zone C"]
-            results = {zones[i]: round(preds[0][i], 2) for i in range(len(zones))}
-            return results
+            results = {zones[i]: float(round(preds[i], 2)) for i in range(len(zones))}
+
+            # 🔹 Bar chart
+            fig, ax = plt.subplots()
+            ax.bar(zones, list(results.values()), color=["#1f77b4", "#ff7f0e", "#2ca02c"])
+            ax.set_ylabel("Predicted Consumption")
+            ax.set_title("Energy Forecast per Zone")
+
+            return results, fig
         else:
-            return {"❌ Error": response.text}
+            return {"❌ Error": response.text}, None
     except Exception as e:
-        return {"❌ Exception": str(e)}
+        return {"❌ Exception": str(e)}, None
 
 with gr.Blocks() as demo:
     gr.Markdown("# ⚡ PowerCast Forecast UI")
@@ -45,7 +57,9 @@ with gr.Blocks() as demo:
 
     predict_btn = gr.Button("🔮 Predict Forecast")
 
-    output = gr.Label(label="Forecast Results")
+    with gr.Row():
+        output_json = gr.JSON(label="Forecast Results")
+        output_plot = gr.Plot(label="Forecast Visualization")
 
     with gr.Accordion("ℹ️ Example Usage", open=False):
         gr.Markdown(
@@ -58,6 +72,6 @@ with gr.Blocks() as demo:
             """
         )
 
-    predict_btn.click(forecast, inputs=[inputs_box, return_scaled], outputs=output)
+    predict_btn.click(forecast, inputs=[inputs_box, return_scaled], outputs=[output_json, output_plot])
 
 demo.launch()
